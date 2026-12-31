@@ -1,0 +1,423 @@
+[
+    {
+        "id": "ac-flow",
+        "type": "tab",
+        "label": "Розумний кондиціонер",
+        "disabled": false,
+        "info": "Зв'язок між сайтом, Telegram-ботом і пристроями через MQTT."
+    },
+    {
+        "id": "ac-broker",
+        "type": "mqtt-broker",
+        "name": "Локальний MQTT-сервер",
+        "broker": "${MQTT_HOST}",
+        "port": "${MQTT_PORT}",
+        "clientid": "node-red",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "30",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "smart-ac/services/node-red",
+        "birthQos": "1",
+        "birthRetain": "true",
+        "birthPayload": "online",
+        "birthMsg": {},
+        "closeTopic": "smart-ac/services/node-red",
+        "closeQos": "1",
+        "closeRetain": "true",
+        "closePayload": "offline",
+        "closeMsg": {},
+        "willTopic": "smart-ac/services/node-red",
+        "willQos": "1",
+        "willRetain": "true",
+        "willPayload": "offline",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "c1",
+        "type": "comment",
+        "z": "ac-flow",
+        "name": "1. Команди: сайт і Telegram → перевірка → пристрій",
+        "info": "",
+        "x": 210,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "req-in",
+        "type": "mqtt in",
+        "z": "ac-flow",
+        "name": "Запити з сайту і бота",
+        "topic": "smart-ac/requests/+",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "ac-broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 150,
+        "y": 100,
+        "wires": [
+            [
+                "check"
+            ]
+        ]
+    },
+    {
+        "id": "i-on",
+        "type": "inject",
+        "z": "ac-flow",
+        "name": "Увімкнути",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "smart-ac/requests/ac-1",
+        "payload": "{\"command\":\"on\"}",
+        "payloadType": "json",
+        "x": 130,
+        "y": 160,
+        "wires": [
+            [
+                "check"
+            ]
+        ]
+    },
+    {
+        "id": "i-off",
+        "type": "inject",
+        "z": "ac-flow",
+        "name": "Вимкнути",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "smart-ac/requests/ac-1",
+        "payload": "{\"command\":\"off\"}",
+        "payloadType": "json",
+        "x": 130,
+        "y": 200,
+        "wires": [
+            [
+                "check"
+            ]
+        ]
+    },
+    {
+        "id": "i-get",
+        "type": "inject",
+        "z": "ac-flow",
+        "name": "Отримати дані",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "smart-ac/requests/ac-1",
+        "payload": "{\"command\":\"get\"}",
+        "payloadType": "json",
+        "x": 130,
+        "y": 240,
+        "wires": [
+            [
+                "check"
+            ]
+        ]
+    },
+    {
+        "id": "i-22",
+        "type": "inject",
+        "z": "ac-flow",
+        "name": "Встановити 22°",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "smart-ac/requests/ac-1",
+        "payload": "{\"command\":\"set\",\"params\":{\"targetTemp\":22}}",
+        "payloadType": "json",
+        "x": 130,
+        "y": 280,
+        "wires": [
+            [
+                "check"
+            ]
+        ]
+    },
+    {
+        "id": "check",
+        "type": "function",
+        "z": "ac-flow",
+        "name": "Перевірити команду",
+        "func": "// Перевіряє запит із сайту чи Telegram і перетворює його на команду пристрою.\n// Вихід 1: команда пристрою. Вихід 2: подія для журналу.\nconst id = msg.topic.split('/')[2];\nconst req = msg.payload;\nconst source = String(req?.source || 'Node-RED').slice(0, 60);\nconst requestId = req?.requestId;\n\nconst event = (level, message) => ({\n    topic: 'smart-ac/events',\n    payload: { ts: new Date().toISOString(), level, deviceId: id, requestId, message }\n});\nconst reject = (why) => {\n    node.status({ fill: 'red', shape: 'ring', text: why });\n    return [null, event('error', why)];\n};\n\nif (!req || typeof req !== 'object') return reject('Запит має бути у форматі JSON');\nif (!['on', 'off', 'get', 'set'].includes(req.command)) return reject('Невідома команда');\n\nconst p = req.params || {};\nconst params = {};\nif (p.targetTemp !== undefined) {\n    if (!Number.isFinite(p.targetTemp) || p.targetTemp < 16 || p.targetTemp > 30) {\n        return reject('Температура має бути від 16 до 30 °C');\n    }\n    params.targetTemp = p.targetTemp;\n}\nif (p.mode !== undefined) {\n    if (!['cool', 'heat', 'fan'].includes(p.mode)) return reject('Невідомий режим');\n    params.mode = p.mode;\n}\nif (p.fanSpeed !== undefined) {\n    if (![1, 2, 3].includes(p.fanSpeed)) return reject('Швидкість вентилятора: 1, 2 або 3');\n    params.fanSpeed = p.fanSpeed;\n}\nif (req.command === 'set' && !Object.keys(params).length) return reject('Немає що змінювати');\n\nconst command = {\n    topic: 'smart-ac/devices/' + id + '/cmd',\n    payload: { command: req.command, params, requestId }\n};\nnode.status({ fill: 'green', shape: 'dot', text: req.command + ' для ' + id });\nif (req.command === 'get') return [command, null]; // читання даних у журнал не пишемо\n\nconst modes = { cool: 'холод', heat: 'тепло', fan: 'вентилятор' };\nconst changes = [];\nif (params.targetTemp !== undefined) changes.push('температура ' + params.targetTemp + '°');\nif (params.mode) changes.push('режим «' + modes[params.mode] + '»');\nif (params.fanSpeed) changes.push('швидкість ' + params.fanSpeed);\nconst title = { on: 'Увімкнути', off: 'Вимкнути', set: 'Змінити' }[req.command];\nconst text = title + (changes.length ? ': ' + changes.join(', ') : '');\nreturn [command, event('info', text + ' (' + id + ', ' + source + ')')];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 180,
+        "wires": [
+            [
+                "cmd-out",
+                "dbg-cmd"
+            ],
+            [
+                "ev-out"
+            ]
+        ]
+    },
+    {
+        "id": "cmd-out",
+        "type": "mqtt out",
+        "z": "ac-flow",
+        "name": "Команда пристрою",
+        "topic": "",
+        "qos": "0",
+        "retain": "false",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "ac-broker",
+        "x": 700,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "dbg-cmd",
+        "type": "debug",
+        "z": "ac-flow",
+        "name": "Команди",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 680,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "ev-out",
+        "type": "mqtt out",
+        "z": "ac-flow",
+        "name": "Журнал подій",
+        "topic": "",
+        "qos": "0",
+        "retain": "false",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "ac-broker",
+        "x": 690,
+        "y": 240,
+        "wires": []
+    },
+    {
+        "id": "c2",
+        "type": "comment",
+        "z": "ac-flow",
+        "name": "2. Автоматика: спекотно → увімкнути холод",
+        "info": "",
+        "x": 210,
+        "y": 360,
+        "wires": []
+    },
+    {
+        "id": "rule-in",
+        "type": "mqtt in",
+        "z": "ac-flow",
+        "name": "Правило з сайту",
+        "topic": "smart-ac/automation/+",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "ac-broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 150,
+        "y": 420,
+        "wires": [
+            [
+                "rule"
+            ]
+        ]
+    },
+    {
+        "id": "rule",
+        "type": "function",
+        "z": "ac-flow",
+        "name": "Запам'ятати правило",
+        "func": "// Запам'ятовує правило з сайту: { enabled, threshold }.\n// armed = правило готове спрацювати.\nconst id = msg.topic.split('/')[2];\nconst { enabled, threshold } = msg.payload || {};\nif (typeof enabled !== 'boolean' || !Number.isFinite(threshold)) return null;\nconst rules = flow.get('rules') || {};\nrules[id] = { enabled, threshold, armed: true };\nflow.set('rules', rules);\nnode.status({ text: id + ': ' + (enabled ? 'вище ' + threshold + '°' : 'вимкнено') });\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 420,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "tele-in",
+        "type": "mqtt in",
+        "z": "ac-flow",
+        "name": "Показники датчиків",
+        "topic": "smart-ac/devices/+/telemetry",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "ac-broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 150,
+        "y": 480,
+        "wires": [
+            [
+                "auto",
+                "dbg-tele"
+            ]
+        ]
+    },
+    {
+        "id": "auto",
+        "type": "function",
+        "z": "ac-flow",
+        "name": "Чи стало спекотно?",
+        "func": "// Вмикає холод, коли в кімнаті тепліше за поріг.\n// Спрацьовує один раз на кожне перевищення: якщо людина після цього вимкне\n// кондиціонер вручну, автоматика не вмикатиме його знову, доки не похолоднішає.\nconst id = msg.topic.split('/')[2];\nconst { temperature, power } = msg.payload || {};\nconst rules = flow.get('rules') || {};\nconst rule = rules[id];\nif (!rule?.enabled || !Number.isFinite(temperature)) return null;\n\nif (temperature < rule.threshold - 0.5) rule.armed = true;\nconst fire = rule.armed && temperature > rule.threshold;\nif (fire) rule.armed = false;\nflow.set('rules', rules);\nif (!fire || power) return null;\n\nreturn {\n    topic: 'smart-ac/requests/' + id,\n    payload: { command: 'on', params: { mode: 'cool' }, source: 'автоматика, ' + temperature + '°' }\n};",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 480,
+        "wires": [
+            [
+                "check"
+            ]
+        ]
+    },
+    {
+        "id": "dbg-tele",
+        "type": "debug",
+        "z": "ac-flow",
+        "name": "Телеметрія",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 430,
+        "y": 520,
+        "wires": []
+    },
+    {
+        "id": "c3",
+        "type": "comment",
+        "z": "ac-flow",
+        "name": "3. Зв'язок із пристроєм",
+        "info": "",
+        "x": 210,
+        "y": 600,
+        "wires": []
+    },
+    {
+        "id": "st-in",
+        "type": "mqtt in",
+        "z": "ac-flow",
+        "name": "Онлайн / офлайн",
+        "topic": "smart-ac/devices/+/status",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "ac-broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 150,
+        "y": 660,
+        "wires": [
+            [
+                "st"
+            ]
+        ]
+    },
+    {
+        "id": "st",
+        "type": "function",
+        "z": "ac-flow",
+        "name": "Зміна зв'язку",
+        "func": "// Повідомляє в журнал, коли пристрій з'являється або зникає.\nconst id = msg.topic.split('/')[2];\nconst online = msg.payload === 'online';\nconst known = context.get('known') || {};\nif (known[id] === online) return null;\nknown[id] = online;\ncontext.set('known', known);\nreturn {\n    topic: 'smart-ac/events',\n    payload: {\n        ts: new Date().toISOString(), level: online ? 'info' : 'error', deviceId: id,\n        message: online ? 'Пристрій ' + id + ' у мережі' : 'Пристрій ' + id + ' зник з мережі'\n    }\n};",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 660,
+        "wires": [
+            [
+                "ev-out"
+            ]
+        ]
+    }
+]

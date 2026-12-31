@@ -1,0 +1,9 @@
+node_modules/
+data/
+.env
+node-red/.*
+node-red/lib/
+node-red/node_modules/
+node-red/package*.json
+node-red/*.backup
+start-log.txt

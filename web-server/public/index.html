@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Розумний кондиціонер</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+
+<main id="auth" class="auth" hidden>
+  <h1>Розумний кондиціонер</h1>
+  <p id="auth-hint">Увійдіть, щоб керувати кліматом у кімнаті.</p>
+  <form id="auth-form">
+    <label>Ім'я <input name="name" autocomplete="username" required minlength="3" maxlength="24"></label>
+    <label>Пароль <input name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128"></label>
+    <p class="error" id="auth-error" role="alert"></p>
+    <button class="primary" id="auth-submit">Увійти</button>
+  </form>
+  <button class="link" id="auth-switch" type="button">Створити акаунт</button>
+</main>
+
+<div id="app" hidden>
+  <header>
+    <h1>Розумний кондиціонер</h1>
+    <label class="picker" id="picker" hidden>Пристрій <select id="device"></select></label>
+    <ul class="services" aria-label="Стан сервісів">
+      <li id="s-mqtt">MQTT-сервер</li>
+      <li id="s-nodeRed">Node-RED</li>
+      <li id="s-device">Кондиціонер</li>
+    </ul>
+    <div class="user"><span id="user"></span><button class="link" id="logout">Вийти</button></div>
+  </header>
+
+  <main>
+    <p class="banner" id="banner" role="status" hidden></p>
+
+    <section class="room" id="room" aria-label="Кондиціонер">
+      <div class="unit">
+        <span class="led" id="led"></span>
+        <output class="display" id="display"></output>
+        <div class="louver"></div>
+      </div>
+      <div class="air" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+      <p class="status" id="status"></p>
+
+      <div class="scale" id="scale">
+        <div class="track"><div class="gap" id="gap"></div></div>
+        <div class="now" id="now"><b id="now-value"></b><span>у кімнаті</span></div>
+        <input type="range" id="target" min="16" max="30" step="1" aria-label="Бажана температура">
+        <div class="want" id="want"><b id="want-value"></b><span>бажана</span></div>
+        <div class="ticks" aria-hidden="true"><span>16°</span><span>20°</span><span>25°</span><span>30°</span></div>
+      </div>
+    </section>
+
+    <section class="remote" aria-label="Пульт">
+      <button class="power" id="power" aria-pressed="false">Увімкнути</button>
+      <fieldset>
+        <legend>Режим</legend>
+        <div class="keys" id="mode">
+          <button data-value="cool">Холод</button><button data-value="heat">Тепло</button><button data-value="fan">Вентилятор</button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Швидкість вентилятора</legend>
+        <div class="keys" id="fanSpeed">
+          <button data-value="1">Тихо</button><button data-value="2">Середньо</button><button data-value="3">Сильно</button>
+        </div>
+      </fieldset>
+      <dl class="readings">
+        <div><dt>Вологість</dt><dd id="humidity"></dd></div>
+        <div><dt>Споживання</dt><dd id="watts"></dd></div>
+      </dl>
+      <button class="key" id="refresh">Отримати дані</button>
+      <p class="error" id="cmd-error" role="alert"></p>
+    </section>
+
+    <section class="stats">
+      <div class="head">
+        <h2>Статистика</h2>
+        <div class="keys" id="range">
+          <button data-value="10m">10 хв</button><button data-value="1h" aria-pressed="true">Година</button><button data-value="24h">Доба</button><button data-value="7d">Тиждень</button>
+        </div>
+      </div>
+      <p id="empty" hidden>За цей період даних немає. Вони з'являться за кілька секунд після запуску пристрою.</p>
+      <div id="stats-body">
+        <dl class="figures" id="figures"></dl>
+        <div class="charts">
+          <figure><figcaption>Температура, °C <span class="legend"><i class="line"></i>у кімнаті <i class="line dash"></i>бажана</span></figcaption><div class="chart" id="chart-temp"></div></figure>
+          <figure><figcaption>Споживання, Вт</figcaption><div class="chart" id="chart-power"></div></figure>
+        </div>
+        <details><summary>Показати дані таблицею</summary>
+          <div class="table"><table><thead><tr><th>Час</th><th>Температура, °C</th><th>Бажана, °C</th><th>Вологість, %</th><th>Споживання, Вт</th></tr></thead><tbody id="rows"></tbody></table></div>
+        </details>
+      </div>
+    </section>
+
+    <section class="auto">
+      <h2>Автоматичне охолодження</h2>
+      <form id="auto-form">
+        <label class="check"><input type="checkbox" id="auto-on"> Вмикати холод, коли в кімнаті тепліше за</label>
+        <span class="num"><input type="number" id="auto-temp" min="18" max="35" step="0.5" required aria-label="Поріг температури"> °C</span>
+        <button class="key">Зберегти</button>
+        <span id="auto-saved" role="status"></span>
+      </form>
+      <p class="note">Правило виконує Node-RED, тож воно діє, навіть коли сайт закритий.</p>
+    </section>
+
+    <section class="log">
+      <h2>Події</h2>
+      <ul id="events"></ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>

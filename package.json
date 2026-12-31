@@ -1,0 +1,26 @@
+{
+  "name": "smart-ac",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Симуляція системи керування IoT-пристроями: розумний кондиціонер",
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "start": "node launcher.js",
+    "mqtt": "node mqtt-server/server.js",
+    "web": "node web-server/server.js",
+    "emulator": "node device-emulator/emulator.js",
+    "node-red": "node node_modules/node-red/red.js -s node-red/settings.cjs",
+    "bot": "node telegram-bot/polling.js",
+    "test": "node test/bridge.js && node test/e2e.js"
+  },
+  "dependencies": {
+    "aedes": "^2.2.1",
+    "express": "^5.3.0",
+    "mqtt": "^5.18.1",
+    "node-red": "^5.0.12",
+    "ws": "^8.23.4"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "author": "smart-ac",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-dht22", "id": "dht", "top": -105, "left": 177, "attrs": { "temperature": "28", "humidity": "55" } },
+    { "type": "wokwi-lcd1602", "id": "lcd", "top": 220, "left": -80, "attrs": { "pins": "i2c" } },
+    { "type": "wokwi-led", "id": "ledPower", "top": 20, "left": -150, "attrs": { "color": "green", "label": "Power" } },
+    { "type": "wokwi-led", "id": "ledCool", "top": 20, "left": -200, "attrs": { "color": "blue", "label": "Cool" } },
+    { "type": "wokwi-led", "id": "ledHeat", "top": 20, "left": -250, "attrs": { "color": "red", "label": "Heat" } },
+    { "type": "wokwi-resistor", "id": "r1", "top": 100, "left": -155, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r2", "top": 100, "left": -205, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r3", "top": 100, "left": -255, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-pushbutton", "id": "btn", "top": 130, "left": 180, "attrs": { "color": "green", "label": "On/Off" } }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "dht:VCC", "esp:3V3", "red", [] ],
+    [ "dht:SDA", "esp:15", "green", [] ],
+    [ "dht:GND", "esp:GND.2", "black", [] ],
+    [ "lcd:VCC", "esp:5V", "red", [] ],
+    [ "lcd:GND", "esp:GND.1", "black", [] ],
+    [ "lcd:SDA", "esp:21", "blue", [] ],
+    [ "lcd:SCL", "esp:22", "orange", [] ],
+    [ "esp:25", "ledPower:A", "green", [] ],
+    [ "esp:26", "ledCool:A", "blue", [] ],
+    [ "esp:27", "ledHeat:A", "red", [] ],
+    [ "ledPower:C", "r1:1", "black", [] ],
+    [ "ledCool:C", "r2:1", "black", [] ],
+    [ "ledHeat:C", "r3:1", "black", [] ],
+    [ "r1:2", "esp:GND.1", "black", [] ],
+    [ "r2:2", "esp:GND.1", "black", [] ],
+    [ "r3:2", "esp:GND.1", "black", [] ],
+    [ "btn:1.l", "esp:4", "green", [] ],
+    [ "btn:2.l", "esp:GND.3", "black", [] ]
+  ],
+  "dependencies": {}
+}

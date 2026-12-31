@@ -1,0 +1,23 @@
+# Налаштування хостингу Render (render.com): безкоштовний вебсервіс
+services:
+  - type: web
+    name: smart-ac
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci
+    startCommand: node cloud.js
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 26.15.1
+      # Постійний акаунт для входу. Render попросить придумати ім'я (3-24 символи) і пароль (від 8)
+      - key: DEMO_USER
+        sync: false
+      - key: DEMO_PASSWORD
+        sync: false
+      # Зв'язок з емулятором у Wokwi через публічний брокер
+      - key: BRIDGE_URL
+        value: mqtt://broker.hivemq.com:1883
+      - key: BRIDGE_PREFIX
+        value: smart-ac-caa2af47bc
